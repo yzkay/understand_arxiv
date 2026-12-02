@@ -176,6 +176,10 @@ cd crates/app && trunk serve --release
 # then open http://127.0.0.1:8080
 ```
 
+Or use `scripts/arxiv -o`, which does both and opens the page once it's ready (Ctrl+C stops it).
+To run it as `arxiv -o` from anywhere, link it into a folder on your PATH, for example
+`ln -s "$PWD/scripts/arxiv" ~/.local/bin/arxiv` from the repo's root.
+
 The navbar, Home and its dialogs are plain HTML on the web (normal text fields: paste, shortcuts and
 editing all work as in any page), and gpui draws the paper. Differences on the web:
 - Some browsers keep ⌘N for a new window. There's no "Show in Finder", and "Move to Trash" uses a
