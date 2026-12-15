@@ -1,17 +1,29 @@
 #!/usr/bin/env bash
 # `arxiv -o`: builds and serves the web version, then opens it in the default browser.
+# `arxiv -o -d`: builds and runs the desktop (macOS) app.
+# Each run's output also goes to graphify-out/logs/ (web.log or desktop.log), so it can be read later.
 set -euo pipefail
 
 repo="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 url="http://127.0.0.1:8080"
+logs="$repo/graphify-out/logs"
 
 usage() {
-    echo "Usage: arxiv -o    Build and serve the web version, then open it in your browser"
-    echo "                   (it needs WebGPU: a current Chrome, Edge or Safari). Ctrl+C stops it."
+    echo "Usage: arxiv -o       Build and serve the web version, then open it in your browser"
+    echo "                      (it needs WebGPU: a current Chrome, Edge or Safari). Ctrl+C stops it."
+    echo "       arxiv -o -d    Build and run the desktop app"
+    echo "Output is also saved in graphify-out/logs/ (web.log, desktop.log)."
 }
 
-case "${1-}" in
+case "${*-}" in
     -o) ;;
+    "-o -d" | "-d -o")
+        mkdir -p "$logs"
+        cd "$repo"
+        echo "arxiv: building and starting the desktop app (log: $logs/desktop.log)…"
+        cargo run --release -p app 2>&1 | tee "$logs/desktop.log"
+        exit
+        ;;
     -h | --help) usage && exit 0 ;;
     *) usage >&2 && exit 2 ;;
 esac
@@ -27,12 +39,13 @@ if curl -fsS -o /dev/null "$url" 2>/dev/null; then
     exit 0
 fi
 
+mkdir -p "$logs"
 cd "$repo/crates/app"
-trunk serve --release &
+trunk serve --release > >(tee "$logs/web.log") 2>&1 &
 server=$!
 trap 'kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true' EXIT
 
-echo "arxiv: building the web version (the first build can take a few minutes)…"
+echo "arxiv: building the web version (the first build can take a few minutes; log: $logs/web.log)…"
 until curl -fsS -o /dev/null "$url" 2>/dev/null; do
     if ! kill -0 "$server" 2>/dev/null; then
         echo "arxiv: the web server stopped before it was ready" >&2
