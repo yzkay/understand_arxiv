@@ -178,7 +178,9 @@ cd crates/app && trunk serve --release
 
 Or use `scripts/arxiv -o`, which does both and opens the page once it's ready (Ctrl+C stops it).
 To run it as `arxiv -o` from anywhere, link it into a folder on your PATH, for example
-`ln -s "$PWD/scripts/arxiv" ~/.local/bin/arxiv` from the repo's root.
+`ln -s "$PWD/scripts/arxiv" ~/.local/bin/arxiv` from the repo's root. `arxiv -o -d` builds and
+runs the desktop app instead. Each run's output is also saved in `graphify-out/logs/web.log` or
+`graphify-out/logs/desktop.log`.
 
 The navbar, Home and its dialogs are plain HTML on the web (normal text fields: paste, shortcuts and
 editing all work as in any page), and gpui draws the paper. Differences on the web:
