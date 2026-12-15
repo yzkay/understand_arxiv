@@ -27,6 +27,12 @@ cd crates/app && trunk serve --release          # web: http://127.0.0.1:8080
 | `try/annotate` (on `try/tables`) | Select, copy, highlight, underline, notes panel, ⌘/ sheet (A1–A6) | gpui window tests for every gesture and key, including real mouse events over laid-out text; offscreen dark-mode screenshots. **Not tried by hand yet** |
 | `try/round3` | All of the above, merged | All checks pass. Offscreen Metal screenshots (dark and light) of the Transformer and DDPM. **Not opened in a browser; clicks and keys checked only in tests** |
 
+## 2026-12-15: the window
+
+| | Choice | Alternatives | Undo |
+|---|---|---|---|
+| W1 | A double-click on the navbar (the window's title bar) does what macOS's "Double-click a window's title bar to" setting says: Fill (the default) fills the screen and keeps the menu bar and Dock. It uses gpui's `titlebar_double_click` | Always zooming: ignores a user who chose Minimize or nothing. Full screen: hides the menu bar and Dock, which the user didn't want | The `click_count == 2` branch in `Reader::navbar` |
+
 ## 2026-12-01: the canvas (`try/phase-3`)
 
 | | Choice | Alternatives | Undo |

@@ -805,10 +805,15 @@ impl Reader {
             .border_color(theme.divider)
             .bg(theme.surface)
             // The title bar is transparent, so this bar is what the user drags the window by. The
-            // keyboard stays where it is.
-            .on_mouse_down(MouseButton::Left, |_, window, _| {
+            // keyboard stays where it is. A double-click does what macOS's title-bar setting says
+            // (Fill by default).
+            .on_mouse_down(MouseButton::Left, |event, window, _| {
                 window.prevent_default();
-                window.start_window_move();
+                if event.click_count == 2 {
+                    window.titlebar_double_click();
+                } else {
+                    window.start_window_move();
+                }
             })
             .child(side().children(home).children(modes))
             .child(middle)
