@@ -12,6 +12,7 @@
 mod cache;
 mod context;
 mod images;
+mod library;
 mod markdown;
 mod projects;
 mod read;

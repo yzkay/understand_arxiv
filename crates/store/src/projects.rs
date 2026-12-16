@@ -309,7 +309,7 @@ impl Store {
         })
     }
 
-    async fn read_json<T: DeserializeOwned>(&self, key: &str) -> Result<T, StoreError> {
+    pub(crate) async fn read_json<T: DeserializeOwned>(&self, key: &str) -> Result<T, StoreError> {
         let bytes = self.cache.get(key).await?;
         let bytes = bytes.ok_or_else(|| StoreError::Cache {
             key: key.into(),
@@ -321,7 +321,11 @@ impl Store {
         })
     }
 
-    async fn write_json(&self, key: &str, value: &impl Serialize) -> Result<Stamp, StoreError> {
+    pub(crate) async fn write_json(
+        &self,
+        key: &str,
+        value: &impl Serialize,
+    ) -> Result<Stamp, StoreError> {
         self.cache.put_stamped(key, &to_json(key, value)?).await
     }
 }
