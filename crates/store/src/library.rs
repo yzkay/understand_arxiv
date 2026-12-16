@@ -58,13 +58,13 @@ impl Store {
                     key: key(id, INFO),
                     source,
                 })?;
-            if let Ok(here) = self.read_json::<Info>(&key(id, INFO)).await {
-                if here.last_opened >= info.last_opened {
-                    continue;
-                }
-                self.cache.remove_all(&key(id, "")).await?;
+            if let Ok(here) = self.read_json::<Info>(&key(id, INFO)).await
+                && here.last_opened >= info.last_opened
+            {
+                continue;
             }
-            // `project.json` last: until then it's an unfinished copy, not a project.
+            // Written over, not removed first: if a write fails, the old project still opens.
+            // `project.json` last: until then a new one is an unfinished copy, not a project.
             let mut files = files;
             files.sort_by_key(|(k, _)| k.ends_with(&format!("/{INFO}")));
             for (k, bytes) in files {
