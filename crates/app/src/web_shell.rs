@@ -120,6 +120,7 @@ fn parse(action: &str, values: Vec<String>) -> Option<Action> {
         "undo" => Command::Undo,
         "submit" => Command::Submit,
         "cancel" => Command::Cancel,
+        "library" => Command::Library,
         _ => return None,
     };
     Some(Action::OnHome(command))
@@ -150,6 +151,9 @@ fn step(key: &str) -> Option<Step> {
 extern "C" {
     #[wasm_bindgen(catch, js_namespace = window, js_name = arxivShell)]
     fn arxiv_shell(part: &str, fields: Vec<String>) -> Result<(), JsValue>;
+
+    #[wasm_bindgen(catch, js_namespace = window, js_name = arxivDownload)]
+    fn arxiv_download(name: &str, bytes: &[u8]) -> Result<(), JsValue>;
 }
 
 fn tell(part: &str, fields: Vec<String>) {
@@ -178,6 +182,13 @@ pub fn ask(message: &str, reason: &str, choices: &[(Choice, &str)]) {
 /// Downloads a text file.
 pub fn download(name: &str, text: &str) {
     tell("download", vec![name.to_string(), text.to_string()]);
+}
+
+/// Downloads a file of raw bytes.
+pub fn download_bytes(name: &str, bytes: &[u8]) {
+    if let Err(e) = arxiv_download(name, bytes) {
+        web_sys::console::warn_1(&format!("the page couldn't save the file: {e:?}").into());
+    }
 }
 
 pub fn show_home(home: &Home, cx: &App) {

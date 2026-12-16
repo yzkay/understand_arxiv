@@ -102,10 +102,15 @@ pub enum Command {
     Submit,
     /// Esc or "Cancel".
     Cancel,
+    /// "Export library" in the browser, "Import library" on the Mac.
+    Library,
 }
 
 /// The "New project" tile.
 pub const NEW: &str = "";
+/// The file "Export library" saves.
+#[cfg(target_family = "wasm")]
+const LIBRARY: &str = "aRxiv library.arxiv";
 /// What Home says when there are no projects.
 pub const HELP: &str = "Import an arXiv paper to start your first project";
 
@@ -298,6 +303,7 @@ impl Home {
             Command::Undo => self.undo(window, cx),
             Command::Submit => self.submit(window, cx),
             Command::Cancel => self.cancel(window, cx),
+            Command::Library => self.library(window, cx),
         }
     }
 
@@ -539,6 +545,50 @@ impl Home {
             .ok();
         });
         change.detach();
+    }
+
+    /// Saves everything the browser keeps as one file, for "Import library" on the Mac.
+    #[cfg(target_family = "wasm")]
+    fn library(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let store = self.store.clone();
+        let export = async move { store.export_library().await };
+        self.change(export, window, cx, |_, file, _, _| {
+            if let Some(file) = file {
+                crate::web_shell::download_bytes(LIBRARY, &file);
+            }
+        });
+    }
+
+    /// Adds what a file from "Export library" holds.
+    #[cfg(not(target_family = "wasm"))]
+    fn library(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let chosen = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Import library".into()),
+        });
+        let store = self.store.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(paths))) = chosen.await else {
+                return;
+            };
+            let Some(path) = paths.into_iter().next() else {
+                return;
+            };
+            this.update_in(cx, |this, window, cx| {
+                let import = async move {
+                    let file = std::fs::read(&path).map_err(|source| StoreError::Cache {
+                        key: path.display().to_string(),
+                        source,
+                    })?;
+                    store.import_library(&file).await
+                };
+                this.change(off_thread(import, cx), window, cx, |_, _, _, _| {});
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Fetches a paper, unless it's saved, and makes a new project for it.

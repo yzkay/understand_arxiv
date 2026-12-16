@@ -138,7 +138,7 @@
                 inset: var(--bar) 0 0 0;
                 overflow-y: auto;
             }
-            body:not([data-view="home"]) :is(#home, #toast) {
+            body:not([data-view="home"]) :is(#home, #toast, #library) {
                 display: none;
             }
             #grid {
@@ -311,6 +311,7 @@
             <div class="row end">
                 <span id="saved" role="status" aria-live="polite"></span>
                 <span id="save-choices" class="choices"></span>
+                <button id="library" type="button" title="Save your papers and projects as one file, for Import library in the Mac app">Export library</button>
                 <button id="zoom" type="button" title="Reset zoom (⌘0)" hidden></button>
                 <button id="panel-button" type="button" aria-label="Toggle panel" title="Toggle panel (⌃`)" hidden>
                     <svg width="16" height="13" aria-hidden="true">

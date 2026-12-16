@@ -191,6 +191,9 @@ editing all work as in any page), and gpui draws the paper. Differences on the w
 - arXiv's metadata API doesn't allow browser requests (no CORS header), so the title, authors,
   abstract and version are read from the paper's HTML page. Categories and dates aren't shown.
 - The cache is the browser's IndexedDB (database `cache`): papers, raw HTML and figure bytes.
+- To bring it to the Mac app: **Export library** on the web's Home saves `aRxiv library.arxiv`,
+  and **Import library** on the Mac's Home reads it. Papers already on the Mac are kept; a project
+  is added, or replaces the Mac's copy if it was opened later on the web. It's one way and by hand.
 
 ## Math
 

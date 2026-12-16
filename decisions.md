@@ -623,3 +623,21 @@ Each phase updates its rows if the build shows something different.
 - **Enabling my checks:** Safari, then Settings, then Advanced: "Show features for web developers".
   Then Developer: "Allow remote automation". With that on, I can screenshot the page and read the
   console.
+
+### D9. The web library comes to the Mac as one exported file (2026-12-16)
+- **Chosen:** **Export library** on the web's Home downloads every cache entry (but `trash/`) as
+  one file (`aRxiv library.arxiv`: a header, then key + bytes per entry, `store/src/library.rs`).
+  **Import library** on the Mac's Home reads it into `cache/`. Papers and formulas already there are
+  kept. A project that isn't there is added; one that is there is replaced only if the file's copy
+  was opened later (`last_opened`). `project.json` is written last, as in `move_all`.
+- **Considered:**
+  - Live sync through a small local server the page writes to: breaks "no server, only network
+    calls go to arXiv".
+  - The browser writing into `cache/` with `showDirectoryPicker`: Safari doesn't support it.
+  - A zip or tar file: needs a crate; the keys and bytes are all there is to keep.
+- **Why:** no server, no new crate, works in every browser; the keys are the same on both targets
+  (D7), so nothing is converted.
+- **Known:** one way and by hand. Web-saved papers have no categories or dates. A web project's
+  `CLAUDE.md`, `notes.md` and `qa-history.md` appear after its first save or terminal on the Mac.
+- **Undo:** remove `library.rs`, `Command::Library` and the two buttons.
+

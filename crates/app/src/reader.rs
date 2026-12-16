@@ -19,7 +19,7 @@ use store::Store;
 use crate::{
     ask::AskEvent,
     citations, contents, formulas,
-    home::{self, Home},
+    home::{self, Command, Home},
     load,
     paper_view::{self, PaperView, Scroll, ToggleMode},
     perf,
@@ -740,6 +740,12 @@ impl Reader {
                 this.leave(Next::Home, window, cx);
             }))
         });
+        let library = matches!(self.view, View::Home).then(|| {
+            bar_button("Import library", theme).on_click(cx.listener(|this, _, window, cx| {
+                this.home
+                    .update(cx, |home, cx| home.run(Command::Library, window, cx));
+            }))
+        });
         let modes = self.paper().map(|view| {
             let current = view.read(cx).mode();
             let modes = [("Focus", Mode::Focus), ("Canvas", Mode::Canvas)];
@@ -822,7 +828,8 @@ impl Reader {
                     .justify_end()
                     .children(status.and_then(|status| self.save_status(status, theme, cx)))
                     .children(zoom)
-                    .children(panel),
+                    .children(panel)
+                    .children(library),
             )
     }
 

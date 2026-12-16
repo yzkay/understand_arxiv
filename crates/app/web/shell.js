@@ -177,6 +177,14 @@ const moveFocus = () => {
     (special ?? grid.querySelector(".cell[tabindex='0']"))?.focus();
 };
 
+window.arxivDownload = (name, bytes) => {
+    const file = document.createElement("a");
+    file.href = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+    file.download = name;
+    file.click();
+    setTimeout(() => URL.revokeObjectURL(file.href), 60_000);
+};
+
 window.arxivShell = (part, fields) => {
     const old = parts[part] ?? [];
     parts[part] = fields;
@@ -317,6 +325,7 @@ formDialog.addEventListener("close", () => {
 });
 
 byId("undo").addEventListener("click", () => send("undo"));
+byId("library").addEventListener("click", () => send("library"));
 
 // One of the buttons has to be chosen, so Esc doesn't close it.
 unsaved.addEventListener("cancel", (event) => event.preventDefault());
