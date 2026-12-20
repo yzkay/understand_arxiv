@@ -451,6 +451,7 @@ mod tests {
             id: 0,
             bounds,
             content: Content::Sticky(String::new()),
+            color: Default::default(),
         }
     }
 

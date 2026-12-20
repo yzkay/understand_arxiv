@@ -88,7 +88,7 @@ fn notes(work: &Work, texts: &[(String, String)]) -> String {
     let items = work.items.iter().filter_map(|item| match &item.content {
         Content::Text(text) => Some(("Text on the canvas", text)),
         Content::Sticky(text) => Some(("Sticky note on the canvas", text)),
-        Content::Image(_) => None,
+        Content::Image(_) | Content::Outline => None,
     });
     let labels = work.arrows.iter().filter_map(|arrow| arrow.label.as_ref());
     let labels = labels.map(|label| ("Arrow label on the canvas", label));
@@ -226,6 +226,7 @@ mod tests {
             Content::Sticky("# Four".into()),
             Content::Text(String::new()),
             Content::Image(1),
+            Content::Outline,
         ];
         work.items = contents
             .into_iter()
@@ -233,6 +234,7 @@ mod tests {
                 id: 5,
                 bounds: place,
                 content,
+                color: Default::default(),
             })
             .collect();
         work.arrows = vec![Arrow {

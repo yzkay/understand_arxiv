@@ -472,6 +472,7 @@ pub(crate) mod tests {
                 id: 1,
                 bounds,
                 content: Content::Sticky("Why?".into()),
+                color: Color::Green,
             }],
             arrows: vec![Arrow {
                 id: 2,
@@ -497,6 +498,20 @@ pub(crate) mod tests {
         }
         let negative = json.replace("200.0", "-200.0");
         assert!(serde_json::from_str::<Work>(&negative).is_err());
+    }
+
+    #[test]
+    fn an_item_saved_without_a_colour_is_yellow() {
+        let json = r#"{"id":1,"bounds":{"x":0.0,"y":0.0,"width":10.0,"height":10.0},"content":{"Sticky":"Why?"}}"#;
+        let item: Item = serde_json::from_str(json).unwrap();
+        assert_eq!(item.color, Color::Yellow);
+        let outline = Item {
+            content: Content::Outline,
+            color: Color::Blue,
+            ..item
+        };
+        let json = serde_json::to_string(&outline).unwrap();
+        assert_eq!(serde_json::from_str::<Item>(&json).unwrap(), outline);
     }
 
     #[test]

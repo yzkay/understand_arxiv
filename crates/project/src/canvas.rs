@@ -1,7 +1,7 @@
 //! What the user puts on the canvas. The paper isn't one of these: its top left corner is always
 //! at (0, 0), and everything else is placed in the same document space, at 100 %.
 
-use document::Anchor;
+use document::{Anchor, Color};
 use serde::{Deserialize, Serialize};
 
 use crate::{Point, Rect};
@@ -13,6 +13,9 @@ pub struct Item {
     pub id: u64,
     pub bounds: Rect,
     pub content: Content,
+    /// Only sticky notes and outlines are drawn in it. Older files have none: yellow.
+    #[serde(default)]
+    pub color: Color,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -22,6 +25,8 @@ pub enum Content {
     /// The number that the image's file is named after, so a file's name is never a path that
     /// someone else wrote.
     Image(u64),
+    /// A hollow box: only its border is drawn, and only its border can be grabbed.
+    Outline,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -101,6 +106,17 @@ impl Side {
     }
 }
 
+impl Item {
+    /// Whether a box around the pointer is on this item. An outline is hollow, so a box wholly
+    /// inside it isn't.
+    pub fn touches(&self, near: Rect) -> bool {
+        let b = self.bounds;
+        let inside =
+            near.x > b.x && near.y > b.y && near.right() < b.right() && near.bottom() < b.bottom();
+        !(self.content == Content::Outline && inside)
+    }
+}
+
 impl End {
     /// Frees this end where it is now, if it's bound to this item.
     pub(crate) fn free_from(&mut self, gone: &Item) {
@@ -116,5 +132,39 @@ impl Arrow {
     pub(crate) fn is_valid(&self) -> bool {
         let mut ends = [&self.from, &self.to].into_iter();
         ends.all(|end| !matches!(end, End::Free(point) if !point.is_valid()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_outline_is_touched_only_near_its_border() {
+        let bounds = Rect {
+            x: 0.,
+            y: 0.,
+            width: 100.,
+            height: 100.,
+        };
+        let near = |x, y| Rect {
+            x,
+            y,
+            width: 10.,
+            height: 10.,
+        };
+        let outline = Item {
+            id: 1,
+            bounds,
+            content: Content::Outline,
+            color: Color::Yellow,
+        };
+        assert!(!outline.touches(near(45., 45.)));
+        assert!(outline.touches(near(-5., 45.)));
+        let sticky = Item {
+            content: Content::Sticky(String::new()),
+            ..outline.clone()
+        };
+        assert!(sticky.touches(near(45., 45.)));
     }
 }

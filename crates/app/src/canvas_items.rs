@@ -57,7 +57,7 @@ fn laid_out(text: &str, width: f32, zoom: f32, window: &Window) -> ScaledText {
 fn text_of(content: &Content) -> Option<&String> {
     match content {
         Content::Text(text) | Content::Sticky(text) => Some(text),
-        Content::Image(_) => None,
+        Content::Image(_) | Content::Outline => None,
     }
 }
 
@@ -111,6 +111,7 @@ impl PaperView {
             id: 0, // `add_item` sets it.
             bounds,
             content,
+            color: Color::default(),
         };
         let id = self.edit(cx, |doc| doc.add_item(item));
         self.select_object(Object::Item(id), cx);
@@ -512,7 +513,7 @@ fn framed(content: &Content, place: Div, selected: bool, zoom: f32, theme: Theme
             let tint = color_hsla(Color::Yellow).opacity(0.35);
             place.bg(theme.background.blend(tint))
         }
-        Content::Text(_) | Content::Image(_) => place,
+        Content::Text(_) | Content::Image(_) | Content::Outline => place,
     }
 }
 
