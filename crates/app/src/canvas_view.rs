@@ -13,7 +13,9 @@ use gpui::{
     Hitbox, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Role, ScrollEvent,
     Task, Window, canvas, div, prelude::*, px, size,
 };
-use project::{Arrow, Camera, End, Index, Item, Mode, Object, Point, Rect, Rows, Size, Target};
+use project::{
+    Arrow, Camera, End, Index, Item, Mode, Object, Point, ProjectDoc, Rect, Rows, Size, Target,
+};
 use web_time::Instant;
 
 use crate::{
@@ -270,11 +272,12 @@ impl Board {
         }
     }
 
-    /// The newest item that's in this box, at least partly, and that `keep` keeps.
-    pub fn item_in(&self, rect: Rect, keep: impl Fn(u64) -> bool) -> Option<u64> {
-        let found = self.index.as_ref()?.query(rect);
+    /// The item drawn on top that's in this box, at least partly.
+    pub fn item_in(&self, rect: Rect, doc: &ProjectDoc) -> Option<u64> {
+        let mut found = self.index.as_ref()?.query(rect);
+        drawn_order(&mut found, doc);
         found.into_iter().rev().find_map(|object| match object {
-            Object::Item(id) if keep(id) => Some(id),
+            Object::Item(id) => Some(id),
             _ => None,
         })
     }
@@ -656,7 +659,8 @@ impl PaperView {
         let (camera, view) = (self.board.camera, self.board.view_size());
         let shown = camera.render_rect(view);
         let objects = self.board.index.as_ref().map(|index| index.query(shown));
-        let objects = objects.unwrap_or_default();
+        let mut objects = objects.unwrap_or_default();
+        drawn_order(&mut objects, self.doc.read(cx));
         self.load_images(&objects, cx);
         let paper = self.board.rows.as_ref().zip(self.board.paper());
         let Some((rows, paper)) = paper.filter(|_| view.width > 0.) else {
@@ -776,7 +780,7 @@ impl PaperView {
             match tool {
                 Tool::Arrow if !covered => return,
                 Tool::Arrow => self.start_arrow(event.position, None, window, cx),
-                Tool::Text | Tool::Sticky | Tool::Outline => {
+                Tool::Text | Tool::Sticky | Tool::Outline | Tool::Filled => {
                     self.place_item(tool, self.board.to_doc(event.position), window, cx);
                 }
             }
@@ -880,6 +884,17 @@ fn loading(theme: Theme) -> impl IntoElement {
         .bg(theme.surface)
         .text_color(theme.muted)
         .child(LOADING)
+}
+
+/// Boxes are drawn under the other items, so what's put in a box can still be clicked. Otherwise
+/// the order stays: notes, then items from the oldest, then arrows.
+fn drawn_order(objects: &mut [Object], doc: &ProjectDoc) {
+    objects.sort_by_key(|object| match object {
+        Object::Annotation(_) => 0,
+        Object::Item(id) if doc.item(*id).is_some_and(Item::is_box) => 1,
+        Object::Item(_) => 2,
+        Object::Arrow(_) => 3,
+    });
 }
 
 #[cfg(test)]

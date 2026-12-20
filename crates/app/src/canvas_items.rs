@@ -19,11 +19,10 @@ use crate::{
 const PADDING: f32 = 8.;
 const TEXT: f32 = 15.;
 const LEAST_SIZE: f32 = 40.;
-/// How big the corner is that resizes an item, in px.
-const HANDLE: f32 = 12.;
-/// How thick the edge of an outline is that can be grabbed, in px.
-const EDGE: f32 = 6.;
-/// How thick an outline's line is, in px.
+/// How big the corner is that resizes an item, in px, and how big its square is drawn.
+const HANDLE: f32 = 24.;
+const HANDLE_DRAWN: f32 = 12.;
+/// How thick a box's line is, in px.
 const BORDER: f32 = 2.;
 
 /// What the next click on the canvas places, or the next drag for an arrow.
@@ -32,6 +31,7 @@ pub enum Tool {
     Text,
     Sticky,
     Outline,
+    Filled,
     Arrow,
 }
 
@@ -61,7 +61,7 @@ fn laid_out(text: &str, width: f32, zoom: f32, window: &Window) -> ScaledText {
 fn text_of(content: &Content) -> Option<&String> {
     match content {
         Content::Text(text) | Content::Sticky(text) => Some(text),
-        Content::Image(_) | Content::Outline => None,
+        Content::Image(_) | Content::Outline | Content::Filled => None,
     }
 }
 
@@ -91,6 +91,7 @@ impl PaperView {
             Tool::Text => (Content::Text(String::new()), 240., 0.),
             Tool::Sticky => (Content::Sticky(String::new()), 180., 140.),
             Tool::Outline => (Content::Outline, 240., 160.),
+            Tool::Filled => (Content::Filled, 240., 160.),
             Tool::Arrow => return,
         };
         let height = least_height(&content, width, window).max(height);
@@ -308,7 +309,8 @@ impl PaperView {
         let (name, role) = match (&item.content, text_of(&item.content)) {
             (_, Some(text)) if text.is_empty() => ("Empty text".into(), Role::Note),
             (_, Some(text)) => (SharedString::from(text), Role::Note),
-            (Content::Outline, None) => ("Box".into(), Role::Group),
+            (Content::Outline, None) => ("Hollow box".into(), Role::Group),
+            (Content::Filled, None) => ("Filled box".into(), Role::Group),
             (_, None) => ("Image".into(), Role::Image),
         };
         let editor = self.board.editor.as_ref();
@@ -331,8 +333,9 @@ impl PaperView {
             })
         };
         // A small item has no room for the handle: there would be nothing left to drag.
-        let room = z(bounds.width.min(bounds.height)) > px(3. * HANDLE);
+        let room = z(bounds.width.min(bounds.height)) > px(2. * HANDLE);
         let handle = (selected && room).then(|| {
+            let square = div().absolute().right_0().bottom_0().size(px(HANDLE_DRAWN));
             div()
                 .id("resize")
                 .debug_selector(|| "resize".into())
@@ -340,11 +343,10 @@ impl PaperView {
                 .right_0()
                 .bottom_0()
                 .size(px(HANDLE))
-                .bg(theme.accent)
                 .cursor_nwse_resize()
                 .on_mouse_down(MouseButton::Left, press(true))
+                .child(square.bg(theme.accent))
         });
-        let hollow = item.content == Content::Outline;
         let item = framed(
             item,
             self.board.place(bounds),
@@ -357,39 +359,12 @@ impl PaperView {
         .role(role)
         .aria_label(name)
         .h(z(bounds.height))
+        .overflow_hidden()
+        .block_mouse_except_scroll()
+        .cursor_move()
+        .on_mouse_down(MouseButton::Left, press(false))
         .children(text.map(|text| div().size_full().p(z(PADDING)).child(text)))
         .children(image);
-        // An outline is grabbed only by its edges, so what's inside it can still be clicked. Each
-        // edge is centred on the line, which is inside the box's border.
-        let around = px(-(EDGE + BORDER) / 2.);
-        let item = match hollow {
-            true => {
-                let edge = |side: &'static str| {
-                    let strip = div()
-                        .debug_selector(move || format!("edge-{side}-{id}"))
-                        .absolute()
-                        .block_mouse_except_scroll()
-                        .cursor_move()
-                        .on_mouse_down(MouseButton::Left, press(false));
-                    let strip = match side {
-                        "top" | "bottom" => strip.left(around).right(around).h(px(EDGE)),
-                        _ => strip.top(around).bottom(around).w(px(EDGE)),
-                    };
-                    match side {
-                        "top" => strip.top(around),
-                        "bottom" => strip.bottom(around),
-                        "left" => strip.left(around),
-                        _ => strip.right(around),
-                    }
-                };
-                item.children(["top", "right", "bottom", "left"].map(edge))
-            }
-            false => item
-                .overflow_hidden()
-                .block_mouse_except_scroll()
-                .cursor_move()
-                .on_mouse_down(MouseButton::Left, press(false)),
-        };
         Some(item.children(handle).into_any_element())
     }
 
@@ -416,7 +391,8 @@ impl PaperView {
         let tools = [
             ("Text", Tool::Text),
             ("Sticky note", Tool::Sticky),
-            ("Box", Tool::Outline),
+            ("Filled box", Tool::Filled),
+            ("Hollow box", Tool::Outline),
             ("Arrow", Tool::Arrow),
         ];
         let tools = tools.map(|(label, tool)| {
@@ -544,13 +520,19 @@ fn framed(item: &Item, place: Div, selected: bool, zoom: f32, theme: Theme) -> D
         true => place.border_color(theme.accent),
         false => place.border_color(gpui::transparent_black()),
     };
-    // See-through, so the paper under a box can still be read.
-    match item.content {
-        Content::Sticky(_) => place.bg(color_hsla(item.color).opacity(0.35)),
-        Content::Outline => place.border(px(BORDER)).border_color(match selected {
+    // See-through, so the paper under a box can still be read. A hollow box is a filled one
+    // with nothing in the middle.
+    let fill = color_hsla(item.color).opacity(0.35);
+    let line = |place: Div| {
+        place.border(px(BORDER)).border_color(match selected {
             true => theme.accent,
             false => color_hsla(item.color),
-        }),
+        })
+    };
+    match item.content {
+        Content::Sticky(_) => place.bg(fill),
+        Content::Filled => line(place).bg(fill),
+        Content::Outline => line(place),
         Content::Text(_) | Content::Image(_) => place,
     }
 }
@@ -585,42 +567,53 @@ mod tests {
     }
 
     #[gpui::test]
-    fn a_click_inside_a_box_reaches_what_is_under_it(cx: &mut TestAppContext) {
+    fn a_box_is_grabbed_anywhere_and_stays_under_notes(cx: &mut TestAppContext) {
         let (view, cx) = open_canvas(cx);
-        cx.simulate_keystrokes("b");
         let at = view.read_with(cx, |v, _| v.board.view.get().center());
-        cx.simulate_click(at, Modifiers::none());
-        let outline = items(&view, cx)[0].clone();
+        for key in ["b", "f"] {
+            cx.simulate_keystrokes(key);
+            cx.simulate_click(at, Modifiers::none());
+            cx.simulate_keystrokes("escape");
+        }
+        let placed = items(&view, cx);
+        let placed: Vec<_> = placed
+            .iter()
+            .map(|i| (&i.content, i.bounds.width))
+            .collect();
         assert_eq!(
-            (outline.content, outline.bounds.width),
-            (Content::Outline, 240.)
+            placed,
+            [(&Content::Outline, 240.), (&Content::Filled, 240.)]
         );
+        let outline = items(&view, cx)[0].clone();
         let (x, y) = (outline.bounds.x, outline.bounds.y);
+        let inside = Rect {
+            x: x + 20.,
+            y: y + 20.,
+            width: 60.,
+            height: 40.,
+        };
         let note = view.update(cx, |v, cx| {
-            let bounds = Rect {
-                x: x + 20.,
-                y: y + 20.,
-                width: 60.,
-                height: 40.,
-            };
-            v.add_item(Content::Sticky("In".into()), bounds, cx)
-        });
-        // The box is older, so it's under the note: draw it on top to be sure.
-        let outline = view.update(cx, |v, cx| {
-            let bounds = outline.bounds;
+            let note = v.add_item(Content::Sticky("In".into()), inside, cx);
+            // Made after the note, but still drawn under it.
             v.edit(cx, |doc| doc.delete_item(outline.id));
-            v.add_item(Content::Outline, bounds, cx)
+            v.add_item(Content::Outline, outline.bounds, cx);
+            note
         });
         frame(cx);
+        let outline = items(&view, cx).last().unwrap().id;
         let selected = |cx: &mut VisualTestContext| view.read_with(cx, |v, _| v.board.selected);
         click(format!("item-{note}").leak(), cx);
         assert_eq!(selected(cx), Some(Object::Item(note)));
-        // Its line itself can be grabbed.
-        let line = cx.debug_bounds(format!("item-{outline}").leak()).unwrap();
-        let on_line = point(line.center().x, line.top() + px(1.));
-        cx.simulate_click(on_line, Modifiers::none());
+        let found = view.read_with(cx, |v, cx| v.board.item_in(inside, v.doc.read(cx)));
+        assert_eq!(found, Some(note));
+        // Its middle, away from the note, grabs it.
+        let drawn = cx.debug_bounds(format!("item-{outline}").leak()).unwrap();
+        let middle = point(drawn.right() - px(30.), drawn.bottom() - px(30.));
+        cx.simulate_click(middle, Modifiers::none());
         frame(cx);
         assert_eq!(selected(cx), Some(Object::Item(outline)));
+        // Its corner is easy to hit.
+        assert!(cx.debug_bounds("resize").unwrap().size.width >= px(24.));
     }
 
     #[gpui::test]

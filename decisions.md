@@ -35,9 +35,10 @@ Design: `docs/superpowers/specs/2026-12-20-canvas-boxes-design.md`.
 |---|---|---|---|
 | B1 | Moving a hollow box moves only its outline, not what's inside it | Carrying the items inside along: a grouping feature the user didn't ask for | Move the items inside the box in `set_bounds` |
 | B2 | The sticky note is the text box: it gets a colour and a fill at 35 % alpha, so the paper under it shows. No third text kind | A separate text-box kind: the same thing twice in the toolbar | A new `Content` variant |
-| B3 | B, or "Box" in the canvas tools, then a click places a 240 × 160 box, resized by its corner, like a sticky note | Dragging out the box (as the design first said): a new gesture for one tool | `Tool::Outline` in `place_item` |
-| B4 | A hollow box is grabbed only by its 6 px edges, and an arrow end in its middle binds to what's under it (`Item::touches`) | Grabbing it anywhere: it would block the notes and text it surrounds | `EDGE` strips in `draw_item`; `item_in`'s filter |
+| B3 | B places a hollow box, F a filled one ("Hollow box" / "Filled box" in the canvas tools); a click places 240 × 160, resized by its corner, like a sticky note | Dragging out the box (as the design first said): a new gesture for one tool | `Tool::Outline` / `Tool::Filled` in `place_item` |
+| B4 | **Changed on request (2026-12-20):** a box is grabbed anywhere inside it, not only by its edge. A filled box has a coloured line and a 35 % fill; a hollow box is the same box with nothing in the middle. Boxes are drawn under notes, text and images (`drawn_order`), so what's put in a box can still be clicked, and an arrow end there binds to it. Paper text under a box can't be selected through it | Edge-only grabbing (the first version): the user found the thin edge hard to grab. Boxes in the order they were made: a box drawn around notes would cover them | `drawn_order` in `canvas_view.rs`; edge strips in `draw_item` |
 | B5 | Boxes use the highlighter's colour row and ⌃⌘1–5, already on screen in canvas mode. A new box takes the colour last chosen. Every item saves a colour; one saved without it is yellow | A second colour row for the canvas: two rows doing the same | `set_color`, `Item::color` |
+| B6 | The resize corner catches clicks in 24 × 24 px; the square drawn in it stays 12 px. Items narrower than 48 px on screen have no corner | A bigger drawn square: it would cover more of a small note | `HANDLE`, `HANDLE_DRAWN` |
 
 ## 2026-12-15: the window
 
