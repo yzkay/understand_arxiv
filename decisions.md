@@ -27,6 +27,18 @@ cd crates/app && trunk serve --release          # web: http://127.0.0.1:8080
 | `try/annotate` (on `try/tables`) | Select, copy, highlight, underline, notes panel, ⌘/ sheet (A1–A6) | gpui window tests for every gesture and key, including real mouse events over laid-out text; offscreen dark-mode screenshots. **Not tried by hand yet** |
 | `try/round3` | All of the above, merged | All checks pass. Offscreen Metal screenshots (dark and light) of the Transformer and DDPM. **Not opened in a browser; clicks and keys checked only in tests** |
 
+## 2026-12-20: boxes on the canvas (`try/boxes`)
+
+Design: `docs/superpowers/specs/2026-12-20-canvas-boxes-design.md`.
+
+| | Choice | Alternatives | Undo |
+|---|---|---|---|
+| B1 | Moving a hollow box moves only its outline, not what's inside it | Carrying the items inside along: a grouping feature the user didn't ask for | Move the items inside the box in `set_bounds` |
+| B2 | The sticky note is the text box: it gets a colour and a fill at 35 % alpha, so the paper under it shows. No third text kind | A separate text-box kind: the same thing twice in the toolbar | A new `Content` variant |
+| B3 | B, or "Box" in the canvas tools, then a click places a 240 × 160 box, resized by its corner, like a sticky note | Dragging out the box (as the design first said): a new gesture for one tool | `Tool::Outline` in `place_item` |
+| B4 | A hollow box is grabbed only by its 6 px edges, and an arrow end in its middle binds to what's under it (`Item::touches`) | Grabbing it anywhere: it would block the notes and text it surrounds | `EDGE` strips in `draw_item`; `item_in`'s filter |
+| B5 | Boxes use the highlighter's colour row and ⌃⌘1–5, already on screen in canvas mode. A new box takes the colour last chosen. Every item saves a colour; one saved without it is yellow | A second colour row for the canvas: two rows doing the same | `set_color`, `Item::color` |
+
 ## 2026-12-15: the window
 
 | | Choice | Alternatives | Undo |

@@ -17,8 +17,9 @@ use gpui::{
     Focusable, FontStyle, FontWeight, HighlightStyle, Hitbox, HitboxBehavior, Hsla, Image,
     ImageFormat, ImageSource, KeyBinding, KeyDownEvent, KeyUpEvent, ListAlignment, ListOffset,
     ListState, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ObjectFit, PinchEvent,
-    Pixels, Point, RenderImage, ScrollEvent, SharedString, StyledImage, Subscription, TextStyle,
-    UnderlineStyle, Window, actions, canvas, deferred, div, img, list, prelude::*, px, relative,
+    Pixels, Point, RenderImage, Role, ScrollEvent, SharedString, StyledImage, Subscription,
+    TextStyle, UnderlineStyle, Window, actions, canvas, deferred, div, img, list, prelude::*, px,
+    relative,
 };
 use project::{
     Mode, Object, ProjectDoc, Target, ViewState, Work,
@@ -1370,6 +1371,8 @@ impl PaperView {
         self.color = color;
         if let Some(id) = self.selected {
             self.edit(cx, |doc| doc.edit(id, |a| a.color = color));
+        } else if let Some(Object::Item(id)) = self.board.selected {
+            self.edit(cx, |doc| doc.edit_item(id, |item| item.color = color));
         }
         cx.notify();
     }
@@ -1620,6 +1623,9 @@ impl PaperView {
             div()
                 .id(("color", i))
                 .debug_selector(move || format!("color-{i}"))
+                .role(Role::Button)
+                .aria_label(format!("{color:?}"))
+                .aria_selected(self.color == color)
                 .size(px(18.))
                 .rounded_full()
                 .border_2()

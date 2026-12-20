@@ -1,7 +1,6 @@
 //! The text blocks and sticky notes on the canvas: placing, selecting, moving, resizing, editing
 //! and deleting them. Selecting, editing and deleting are the same for arrows.
 
-use document::Color;
 use gpui::{
     AnyElement, App, Context, Div, Entity, Focusable, MouseButton, MouseDownEvent, Role,
     SharedString, Subscription, TextStyle, Window, div, prelude::*, px, relative,
@@ -115,7 +114,7 @@ impl PaperView {
             id: 0, // `add_item` sets it.
             bounds,
             content,
-            color: Color::default(),
+            color: self.color,
         };
         let id = self.edit(cx, |doc| doc.add_item(item));
         self.select_object(Object::Item(id), cx);
@@ -345,7 +344,7 @@ impl PaperView {
         });
         let hollow = item.content == Content::Outline;
         let item = framed(
-            &item.content,
+            item,
             self.board.place(bounds),
             selected || snapped,
             zoom,
@@ -493,7 +492,7 @@ impl PaperView {
         let place = match editor.object {
             Object::Item(id) => self.doc.read(cx).item(id).map(|item| {
                 let (bounds, style) = (item.bounds, style(theme, window));
-                let place = framed(&item.content, self.board.place(bounds), true, zoom, theme);
+                let place = framed(item, self.board.place(bounds), true, zoom, theme);
                 (place, bounds, PADDING, style)
             }),
             Object::Arrow(id) => self.label_editor(id, theme, window, cx),
@@ -529,20 +528,18 @@ impl PaperView {
     }
 }
 
-fn framed(content: &Content, place: Div, selected: bool, zoom: f32, theme: Theme) -> Div {
+fn framed(item: &Item, place: Div, selected: bool, zoom: f32, theme: Theme) -> Div {
     let place = place.border_1().rounded(px(4. * zoom));
     let place = match selected {
         true => place.border_color(theme.accent),
         false => place.border_color(gpui::transparent_black()),
     };
-    match content {
-        Content::Sticky(_) => {
-            let tint = color_hsla(Color::Yellow).opacity(0.35);
-            place.bg(theme.background.blend(tint))
-        }
+    // See-through, so the paper under a box can still be read.
+    match item.content {
+        Content::Sticky(_) => place.bg(color_hsla(item.color).opacity(0.35)),
         Content::Outline => place.border_2().border_color(match selected {
             true => theme.accent,
-            false => color_hsla(Color::default()),
+            false => color_hsla(item.color),
         }),
         Content::Text(_) | Content::Image(_) => place,
     }
@@ -550,6 +547,7 @@ fn framed(content: &Content, place: Div, selected: bool, zoom: f32, theme: Theme
 
 #[cfg(test)]
 mod tests {
+    use document::Color;
     use gpui::{Bounds, Modifiers, Pixels, TestAppContext, VisualTestContext, point};
     use project::{Camera, Mode};
 
@@ -609,6 +607,38 @@ mod tests {
         assert_eq!(selected(cx), Some(Object::Item(note)));
         click(format!("edge-top-{outline}").leak(), cx);
         assert_eq!(selected(cx), Some(Object::Item(outline)));
+    }
+
+    #[gpui::test]
+    fn a_swatch_recolours_the_selected_box(cx: &mut TestAppContext) {
+        let (view, cx) = open_canvas(cx);
+        let at = view.read_with(cx, |v, _| v.board.center());
+        let place = |v: &mut PaperView, cx: &mut Context<PaperView>| {
+            let (width, height) = (100., 100.);
+            let (x, y) = (at.x, at.y);
+            v.add_item(
+                Content::Outline,
+                Rect {
+                    x,
+                    y,
+                    width,
+                    height,
+                },
+                cx,
+            )
+        };
+        let id = view.update(cx, place);
+        frame(cx);
+        let color = |id, cx: &mut VisualTestContext| {
+            view.read_with(cx, |v, cx| v.doc.read(cx).item(id).unwrap().color)
+        };
+        click("color-2", cx);
+        assert_eq!(color(id, cx), Color::Blue);
+        cx.simulate_keystrokes("cmd-z");
+        assert_eq!(color(id, cx), Color::Yellow);
+        // The next box takes the colour last chosen.
+        let next = view.update(cx, place);
+        assert_eq!(color(next, cx), Color::Blue);
     }
 
     #[gpui::test]
