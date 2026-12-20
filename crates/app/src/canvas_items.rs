@@ -60,8 +60,8 @@ fn laid_out(text: &str, width: f32, zoom: f32, window: &Window) -> ScaledText {
 
 fn text_of(content: &Content) -> Option<&String> {
     match content {
-        Content::Text(text) | Content::Sticky(text) => Some(text),
-        Content::Image(_) | Content::Outline | Content::Filled => None,
+        Content::Text(text) | Content::Sticky(text) | Content::Filled(text) => Some(text),
+        Content::Image(_) | Content::Outline => None,
     }
 }
 
@@ -91,7 +91,7 @@ impl PaperView {
             Tool::Text => (Content::Text(String::new()), 240., 0.),
             Tool::Sticky => (Content::Sticky(String::new()), 180., 140.),
             Tool::Outline => (Content::Outline, 240., 160.),
-            Tool::Filled => (Content::Filled, 240., 160.),
+            Tool::Filled => (Content::Filled(String::new()), 240., 160.),
             Tool::Arrow => return,
         };
         let height = least_height(&content, width, window).max(height);
@@ -266,7 +266,9 @@ impl PaperView {
         let Some(mut item) = self.doc.read(cx).item(id).cloned() else {
             return;
         };
-        if let Content::Text(text) | Content::Sticky(text) = &mut item.content {
+        if let Content::Text(text) | Content::Sticky(text) | Content::Filled(text) =
+            &mut item.content
+        {
             *text = new;
         }
         let least = least_height(&item.content, item.bounds.width, window);
@@ -307,10 +309,10 @@ impl PaperView {
         };
         let selected = self.board.selected == Some(Object::Item(id));
         let (name, role) = match (&item.content, text_of(&item.content)) {
+            (Content::Filled(text), _) if text.is_empty() => ("Filled box".into(), Role::Group),
             (_, Some(text)) if text.is_empty() => ("Empty text".into(), Role::Note),
             (_, Some(text)) => (SharedString::from(text), Role::Note),
             (Content::Outline, None) => ("Hollow box".into(), Role::Group),
-            (Content::Filled, None) => ("Filled box".into(), Role::Group),
             (_, None) => ("Image".into(), Role::Image),
         };
         let editor = self.board.editor.as_ref();
@@ -531,7 +533,7 @@ fn framed(item: &Item, place: Div, selected: bool, zoom: f32, theme: Theme) -> D
     };
     match item.content {
         Content::Sticky(_) => place.bg(fill),
-        Content::Filled => line(place).bg(fill),
+        Content::Filled(_) => line(place).bg(fill),
         Content::Outline => line(place),
         Content::Text(_) | Content::Image(_) => place,
     }
@@ -582,8 +584,25 @@ mod tests {
             .collect();
         assert_eq!(
             placed,
-            [(&Content::Outline, 240.), (&Content::Filled, 240.)]
+            [
+                (&Content::Outline, 240.),
+                (&Content::Filled(String::new()), 240.)
+            ]
         );
+        // A double-click writes in the filled box, which is on top.
+        frame(cx);
+        let filled = items(&view, cx)[1].id;
+        let drawn = cx.debug_bounds(format!("item-{filled}").leak()).unwrap();
+        cx.simulate_event(MouseDownEvent {
+            position: drawn.center(),
+            button: MouseButton::Left,
+            modifiers: Modifiers::none(),
+            click_count: 2,
+            first_mouse: false,
+        });
+        cx.simulate_input("y");
+        cx.simulate_keystrokes("escape");
+        assert_eq!(items(&view, cx)[1].content, Content::Filled("y".into()));
         let outline = items(&view, cx)[0].clone();
         let (x, y) = (outline.bounds.x, outline.bounds.y);
         let inside = Rect {

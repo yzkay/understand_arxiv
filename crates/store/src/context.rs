@@ -88,7 +88,8 @@ fn notes(work: &Work, texts: &[(String, String)]) -> String {
     let items = work.items.iter().filter_map(|item| match &item.content {
         Content::Text(text) => Some(("Text on the canvas", text)),
         Content::Sticky(text) => Some(("Sticky note on the canvas", text)),
-        Content::Image(_) | Content::Outline | Content::Filled => None,
+        Content::Filled(text) => Some(("Box on the canvas", text)),
+        Content::Image(_) | Content::Outline => None,
     });
     let labels = work.arrows.iter().filter_map(|arrow| arrow.label.as_ref());
     let labels = labels.map(|label| ("Arrow label on the canvas", label));

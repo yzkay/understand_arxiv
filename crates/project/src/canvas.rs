@@ -27,8 +27,8 @@ pub enum Content {
     Image(u64),
     /// A hollow box: a filled one with nothing in the middle.
     Outline,
-    /// A box with a see-through fill.
-    Filled,
+    /// A box with a see-through fill, and text written in it.
+    Filled(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -111,7 +111,7 @@ impl Side {
 impl Item {
     /// A filled or a hollow box. Boxes are drawn under the other items.
     pub fn is_box(&self) -> bool {
-        matches!(self.content, Content::Outline | Content::Filled)
+        matches!(self.content, Content::Outline | Content::Filled(_))
     }
 }
 
