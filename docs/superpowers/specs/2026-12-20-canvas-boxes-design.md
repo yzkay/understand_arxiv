@@ -58,7 +58,7 @@ The user confirmed approach 1 ("just add the features" to the canvas they read i
 
 ## Acceptance criteria
 
-1. Given canvas mode, when the user presses B and drags, a hollow box appears with that outline.
+1. Given canvas mode, when the user presses B and clicks, a hollow box appears there (240 × 160, resized by its corner, like a sticky note).
 2. Given a hollow box around a note, when the user clicks the note inside it, the note is selected,
    not the box.
 3. Given a selected box, when the user picks "Blue", the box turns blue and stays blue after
@@ -70,6 +70,6 @@ The user confirmed approach 1 ("just add the features" to the canvas they read i
 ## Left to the builder
 
 - Exact serde shape of the colour field and the new variant, as long as criterion 6 holds.
-- Swatch row placement (next to the selection or in the toolbar).
+- Colours reuse the highlighter colour row, already on screen in canvas mode.
 - Record the decisions (outline-only move, sticky becomes the text box, B shortcut, border-only
   hit) in `decisions.md`.
