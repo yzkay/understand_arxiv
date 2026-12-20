@@ -203,7 +203,7 @@ editing all work as in any page), and gpui draws the paper. Differences on the w
 ## Math
 
 Formulas are typeset with [Typst](https://typst.app)'s math engine: `crates/math` converts each
-formula's LaTeX to Typst math with mitex, lays it out in New Computer Modern Math and draws the result
+formula's LaTeX to Typst math with mitex, lays it out in STIX Two Math and draws the result
 as an image. Display equations are centred with their number; inline formulas sit on the text's
 baseline, in paragraphs, lists, headings, captions, table cells, footnotes and references. Formulas render in the background after the paper opens and are cached (`cache/v1/math/`),
 so reopening is instant. A formula that can't be rendered (about 0.4% of those in the test papers,

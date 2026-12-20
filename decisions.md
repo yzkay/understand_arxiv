@@ -667,3 +667,16 @@ background, in Applications.
 | P3 | Signed ad hoc (`codesign -s -`) | Unsigned (macOS won't open it); a Developer ID (needs an account) | Local only. A rebuild may make macOS ask for the folder again |
 | P4 | Opened from the Dock, its output goes nowhere (no `desktop.log`) | Redirecting it in a launcher (that was what got denied) | Use `arxiv -o -d` to get a log |
 
+
+## 2026-12-20: math that blends into the text (`try/math-look`)
+
+The user compared aRxiv with arXiv's own HTML page: inline math sat low, paragraphs with a fraction
+were spaced out, and formulas looked thin and small.
+
+| # | Choice | Alternatives | Why / undo |
+|---|---|---|---|
+| M1 | Words' baseline comes from a shaped line's ascent and descent, as gpui's line painter uses | The font's metrics (as before): their descent is negative on the Mac and the web, which lifted words about 3–4 px above the formulas | Undo: `Metrics::new` |
+| M2 | Each line makes room for its own deepest formula only (`baselines`) | One depth for the whole paragraph (as before) | arXiv does the same |
+| M3 | Formulas use STIX Two Math 2.13 (OFL, `crates/math/fonts`), the font arXiv's pages show | New Computer Modern Book (hairline strokes, faint on screen); Apple's copy in `/System` (not ours to ship) | Cached formulas are redrawn (`RENDER_VERSION` 4). Undo: swap the font file back |
+| M4 | Formulas are set 0.51 / 0.473 larger than the text, so their small letters are as tall as the text's | Same size (math looked a size smaller); measuring the text font at run time (SF Pro 0.508 and Plex 0.516 are close enough for one constant) | `TEXT_X_HEIGHT`, `MATH_X_HEIGHT` |
+| M5 | Inline fractions keep the inline (text) style | Display style, bigger | With STIX they already look like arXiv's |

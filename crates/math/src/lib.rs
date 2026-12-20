@@ -1,7 +1,7 @@
 //! LaTeX math → SVG.
 //!
 //! mitex converts the LaTeX to Typst math, Typst lays it out with its TeX-quality math engine and
-//! the New Computer Modern Math font (bundled; text inside formulas uses it too), and typst-svg
+//! the STIX Two Math font (bundled; text inside formulas uses it too), and typst-svg
 //! writes the picture. Pure Rust; no gpui, no I/O.
 
 use std::sync::LazyLock;
@@ -139,9 +139,14 @@ struct Fonts {
     fonts: Vec<Font>,
 }
 
-/// The one font formulas use (see `fonts/README.md`): the Book weight, a little heavier than
-/// Regular, so formulas hold their own next to the screen's body text.
-const MATH_FONT: &[u8] = include_bytes!("../fonts/NewCMMath-Book.otf");
+/// The one font formulas use (see `fonts/README.md`).
+const MATH_FONT: &[u8] = include_bytes!("../fonts/STIXTwoMath-Regular.otf");
+
+/// How tall the math font's small letters are, and the app's text fonts' (SF Pro on the Mac
+/// 0.508, IBM Plex Sans on the web 0.516), as a share of the font size. Formulas are set this
+/// much larger than the text, so `x` in a formula is as tall as `x` in the words around it.
+const MATH_X_HEIGHT: f32 = 0.473;
+const TEXT_X_HEIGHT: f32 = 0.51;
 
 /// Fonts and the standard library are loaded once and shared by every formula.
 static FONTS: LazyLock<Fonts> = LazyLock::new(|| {
@@ -170,9 +175,10 @@ impl Formula {
         let main = format!(
             "#import \"/mitex/mod.typ\": mitex-scope\n\
              #set page(width: auto, height: auto, margin: 0pt, fill: none)\n\
-             #set text(font: \"New Computer Modern Math\", size: {size}pt, fill: rgb({r}, {g}, {b}), top-edge: \"bounds\", bottom-edge: \"bounds\")\n\
+             #set text(font: \"STIX Two Math\", size: {size}pt, fill: rgb({r}, {g}, {b}), top-edge: \"bounds\", bottom-edge: \"bounds\")\n\
+             #show math.equation: set text(font: \"STIX Two Math\")\n\
              #math.equation(block: {display}, eval(read(\"/formula.txt\"), mode: \"math\", scope: mitex-scope))\n",
-            size = style.size,
+            size = style.size * TEXT_X_HEIGHT / MATH_X_HEIGHT,
             display = style.display,
         );
         Self {
@@ -307,13 +313,16 @@ mod tests {
     }
 
     #[test]
-    fn formulas_use_the_book_weight() {
-        let weights: Vec<u16> = FONTS
+    fn formulas_use_stix_and_match_the_text_s_small_letters() {
+        let names: Vec<&str> = FONTS
             .fonts
             .iter()
-            .map(|f| f.info().variant.weight.to_number())
+            .map(|f| f.info().family.as_str())
             .collect();
-        assert_eq!(weights, [450]);
+        assert_eq!(names, ["STIX Two Math"]);
+        // An `x` at 15 is as tall as the text's.
+        let x = render("x", &INLINE).unwrap();
+        assert!((x.baseline - 15. * TEXT_X_HEIGHT).abs() < 0.8, "{x:?}");
     }
 
     #[test]

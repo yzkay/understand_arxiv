@@ -2538,6 +2538,21 @@ fn overlay(
         .collect()
 }
 
+/// Where each line's baseline is, from the lines' heights above and below it, and the height of
+/// them all. A tall formula makes room on its own line only.
+fn baselines(lines: &[(f32, f32)]) -> (Vec<f32>, f32) {
+    let mut height = 0.;
+    let baselines = lines
+        .iter()
+        .map(|(above, below)| {
+            let baseline = height + above;
+            height = baseline + below;
+            baseline
+        })
+        .collect();
+    (baselines, height)
+}
+
 /// How text is drawn: its look, and the font's vertical metrics, so inline formulas can sit on
 /// the baseline of any text size.
 #[derive(Clone, Copy)]
@@ -2545,21 +2560,27 @@ struct Metrics {
     zoom: f32,
     weight: FontWeight,
     color: Hsla,
-    /// Ascent and descent at 1 px; gpui scales them linearly with the size.
+    /// Ascent and descent at 1 px, both positive; gpui scales them linearly with the size.
     ascent: f32,
     descent: f32,
 }
 
 impl Metrics {
     fn new(zoom: f32, color: Hsla, window: &Window) -> Self {
-        let text_system = window.text_system();
-        let font = text_system.resolve_font(&window.text_style().font());
+        // The line painter places the baseline with a shaped line's ascent and descent. The
+        // font's own descent is negative on the Mac and the web, and would lift the words above
+        // the formulas' baseline.
+        let size = 100.;
+        let run = window.text_style().to_run(1);
+        let line = window
+            .text_system()
+            .shape_line("x".into(), px(size), &[run], None);
         Self {
             zoom,
             weight: FontWeight::default(),
             color,
-            ascent: text_system.ascent(font, px(1.)).as_f32(),
-            descent: text_system.descent(font, px(1.)).as_f32(),
+            ascent: line.ascent.as_f32() / size,
+            descent: line.descent.as_f32() / size,
         }
     }
 
@@ -2811,11 +2832,10 @@ impl Text<'_> {
         let line_height = window.pixel_snap(px(ty.size * ty.line_height)).as_f32();
         // As gpui's line painter does: padding split evenly above and below the glyphs.
         let text_depth = (line_height + (descent - ascent) * ty.size) / 2.;
-        let mut deepest = text_depth;
         let mut x = 0.;
         let mut widest = 0_f32;
-        // Each line's height above its baseline.
-        let mut lines = vec![0_f32];
+        // Each line's height above and below its baseline.
+        let mut lines = vec![(0_f32, text_depth)];
         let mut placed = Vec::new();
         for piece in pieces {
             let (part, (width, height), depth) = match piece {
@@ -2853,20 +2873,16 @@ impl Text<'_> {
             let above = height - depth;
             if x > 0. && self.width.is_some_and(|most| x + width > most) {
                 x = 0.;
-                lines.push(0.);
+                lines.push((0., text_depth));
             }
             let line = lines.len() - 1;
-            lines[line] = lines[line].max(above);
-            deepest = deepest.max(depth);
+            lines[line].0 = lines[line].0.max(above);
+            lines[line].1 = lines[line].1.max(depth);
             placed.push((part, x, line, above));
             x += width;
             widest = widest.max(x);
         }
-        let mut height = 0.;
-        for line in &mut lines {
-            *line += height; // Now it's where its baseline is.
-            height = *line + deepest;
-        }
+        let (lines, height) = baselines(&lines);
         let placed = placed.into_iter().map(|(part, x, line, above)| {
             let part = div().absolute().left(z(x)).child(part);
             part.top(z(lines[line] - above))
@@ -3121,6 +3137,14 @@ pub mod tests {
             panic!()
         };
         assert_eq!(very.styles[0].1.font_style, Some(FontStyle::Italic));
+    }
+
+    #[test]
+    fn a_tall_formula_spaces_out_only_its_own_line() {
+        let plain = (16., 7.);
+        let (lines, height) = baselines(&[plain, (16., 20.), plain]);
+        assert_eq!(lines, [16., 39., 75.]);
+        assert_eq!(height, 82.);
     }
 
     #[test]
