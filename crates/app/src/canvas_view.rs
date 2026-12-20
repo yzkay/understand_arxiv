@@ -270,11 +270,11 @@ impl Board {
         }
     }
 
-    /// The newest item that's in this box, at least partly.
-    pub fn item_in(&self, rect: Rect) -> Option<u64> {
+    /// The newest item that's in this box, at least partly, and that `keep` keeps.
+    pub fn item_in(&self, rect: Rect, keep: impl Fn(u64) -> bool) -> Option<u64> {
         let found = self.index.as_ref()?.query(rect);
         found.into_iter().rev().find_map(|object| match object {
-            Object::Item(id) => Some(id),
+            Object::Item(id) if keep(id) => Some(id),
             _ => None,
         })
     }
@@ -776,7 +776,7 @@ impl PaperView {
             match tool {
                 Tool::Arrow if !covered => return,
                 Tool::Arrow => self.start_arrow(event.position, None, window, cx),
-                Tool::Text | Tool::Sticky => {
+                Tool::Text | Tool::Sticky | Tool::Outline => {
                     self.place_item(tool, self.board.to_doc(event.position), window, cx);
                 }
             }

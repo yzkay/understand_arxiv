@@ -680,6 +680,7 @@ actions!(
         ToggleMarks,
         AddNote,
         ArrowTool,
+        OutlineTool,
         AskClaude,
         ToggleNotes,
         ToggleShortcuts,
@@ -721,6 +722,7 @@ const SHORTCUTS: &[(&str, &str)] = &[
         "Edit a text on the canvas, then stop",
     ),
     ("A on the canvas", "Draw an arrow"),
+    ("B on the canvas", "Place a box"),
     ("⇧1 / ⇧2", "Show all of the canvas / what's selected on it"),
     ("Esc", "Stop the tool, then clear the selection"),
 ];
@@ -766,6 +768,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("!", FitAll, canvas),
         // Later bindings win, so here it doesn't add a note.
         KeyBinding::new("a", ArrowTool, canvas),
+        KeyBinding::new("b", OutlineTool, canvas),
         KeyBinding::new("shift-1", FitAll, canvas),
         KeyBinding::new("@", FitSelection, canvas),
         KeyBinding::new("\"", FitSelection, canvas),
@@ -2060,6 +2063,11 @@ impl Render for PaperView {
             .on_action(cx.listener(|view, _: &ArrowTool, _, cx| {
                 if view.board.is_ready() {
                     view.toggle_canvas_tool(Tool::Arrow, cx);
+                }
+            }))
+            .on_action(cx.listener(|view, _: &OutlineTool, _, cx| {
+                if view.board.is_ready() {
+                    view.toggle_canvas_tool(Tool::Outline, cx);
                 }
             }))
             .track_focus(&self.focus)

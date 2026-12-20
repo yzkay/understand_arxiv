@@ -177,8 +177,10 @@ impl PaperView {
         let near = SNAP / self.board.scale();
         let (width, height) = (near, near);
         let near = Rect::around(&[at]).map(|point| point.grown(Size { width, height }));
-        let item = near.and_then(|near| self.board.item_in(near));
-        let item = item.and_then(|id| self.doc.read(cx).item(id));
+        let doc = self.doc.read(cx);
+        let touched = |near| move |id| doc.item(id).is_some_and(|item| item.touches(near));
+        let item = near.and_then(|near| self.board.item_in(near, touched(near)));
+        let item = item.and_then(|id| doc.item(id));
         let target = match item {
             Some(item) => Some(Target::Side {
                 item: item.id,
