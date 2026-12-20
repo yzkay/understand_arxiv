@@ -1371,7 +1371,9 @@ impl PaperView {
         self.color = color;
         if let Some(id) = self.selected {
             self.edit(cx, |doc| doc.edit(id, |a| a.color = color));
-        } else if let Some(Object::Item(id)) = self.board.selected {
+        } else if self.board.is_open()
+            && let Some(Object::Item(id)) = self.board.selected
+        {
             self.edit(cx, |doc| doc.edit_item(id, |item| item.color = color));
         }
         cx.notify();

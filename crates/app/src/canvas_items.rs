@@ -23,6 +23,8 @@ const LEAST_SIZE: f32 = 40.;
 const HANDLE: f32 = 12.;
 /// How thick the edge of an outline is that can be grabbed, in px.
 const EDGE: f32 = 6.;
+/// How thick an outline's line is, in px.
+const BORDER: f32 = 2.;
 
 /// What the next click on the canvas places, or the next drag for an arrow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -355,10 +357,11 @@ impl PaperView {
         .role(role)
         .aria_label(name)
         .h(z(bounds.height))
-        .overflow_hidden()
         .children(text.map(|text| div().size_full().p(z(PADDING)).child(text)))
         .children(image);
-        // An outline is grabbed only by its edges, so what's inside it can still be clicked.
+        // An outline is grabbed only by its edges, so what's inside it can still be clicked. Each
+        // edge is centred on the line, which is inside the box's border.
+        let around = px(-(EDGE + BORDER) / 2.);
         let item = match hollow {
             true => {
                 let edge = |side: &'static str| {
@@ -368,16 +371,21 @@ impl PaperView {
                         .block_mouse_except_scroll()
                         .cursor_move()
                         .on_mouse_down(MouseButton::Left, press(false));
+                    let strip = match side {
+                        "top" | "bottom" => strip.left(around).right(around).h(px(EDGE)),
+                        _ => strip.top(around).bottom(around).w(px(EDGE)),
+                    };
                     match side {
-                        "top" => strip.top_0().left_0().right_0().h(px(EDGE)),
-                        "bottom" => strip.bottom_0().left_0().right_0().h(px(EDGE)),
-                        "left" => strip.top_0().bottom_0().left_0().w(px(EDGE)),
-                        _ => strip.top_0().bottom_0().right_0().w(px(EDGE)),
+                        "top" => strip.top(around),
+                        "bottom" => strip.bottom(around),
+                        "left" => strip.left(around),
+                        _ => strip.right(around),
                     }
                 };
                 item.children(["top", "right", "bottom", "left"].map(edge))
             }
             false => item
+                .overflow_hidden()
                 .block_mouse_except_scroll()
                 .cursor_move()
                 .on_mouse_down(MouseButton::Left, press(false)),
@@ -493,6 +501,8 @@ impl PaperView {
             Object::Item(id) => self.doc.read(cx).item(id).map(|item| {
                 let (bounds, style) = (item.bounds, style(theme, window));
                 let place = framed(item, self.board.place(bounds), true, zoom, theme);
+                // The item under it is filled already: two see-through fills would be darker.
+                let place = place.bg(gpui::transparent_black());
                 (place, bounds, PADDING, style)
             }),
             Object::Arrow(id) => self.label_editor(id, theme, window, cx),
@@ -537,7 +547,7 @@ fn framed(item: &Item, place: Div, selected: bool, zoom: f32, theme: Theme) -> D
     // See-through, so the paper under a box can still be read.
     match item.content {
         Content::Sticky(_) => place.bg(color_hsla(item.color).opacity(0.35)),
-        Content::Outline => place.border_2().border_color(match selected {
+        Content::Outline => place.border(px(BORDER)).border_color(match selected {
             true => theme.accent,
             false => color_hsla(item.color),
         }),
@@ -605,7 +615,11 @@ mod tests {
         let selected = |cx: &mut VisualTestContext| view.read_with(cx, |v, _| v.board.selected);
         click(format!("item-{note}").leak(), cx);
         assert_eq!(selected(cx), Some(Object::Item(note)));
-        click(format!("edge-top-{outline}").leak(), cx);
+        // Its line itself can be grabbed.
+        let line = cx.debug_bounds(format!("item-{outline}").leak()).unwrap();
+        let on_line = point(line.center().x, line.top() + px(1.));
+        cx.simulate_click(on_line, Modifiers::none());
+        frame(cx);
         assert_eq!(selected(cx), Some(Object::Item(outline)));
     }
 
@@ -639,6 +653,13 @@ mod tests {
         // The next box takes the colour last chosen.
         let next = view.update(cx, place);
         assert_eq!(color(next, cx), Color::Blue);
+        // In the reading view, the box can't be seen, so a colour doesn't change it.
+        view.update(cx, |v, cx| v.select_object(Object::Item(id), cx));
+        cx.simulate_keystrokes("tab");
+        frame(cx);
+        assert_eq!(view.read_with(cx, |v, _| v.mode()), Mode::Focus);
+        click("color-4", cx);
+        assert_eq!(color(id, cx), Color::Yellow);
     }
 
     #[gpui::test]
