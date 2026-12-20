@@ -182,6 +182,11 @@ To run it as `arxiv -o` from anywhere, link it into a folder on your PATH, for e
 runs the desktop app instead. Each run's output is also saved in `graphify-out/logs/web.log` or
 `graphify-out/logs/desktop.log`.
 
+`arxiv --app` builds the desktop app as `/Applications/aRxiv.app`, with `assets/logo.webp` on a
+white square as its icon, so it opens from Launchpad or the Dock. It uses this folder's `cache/`,
+the same papers as `arxiv -o -d`. Run it again after changing the code. The first time it opens,
+macOS asks whether aRxiv may use the folder this repo is in (Desktop, for example). Allow it.
+
 The navbar, Home and its dialogs are plain HTML on the web (normal text fields: paste, shortcuts and
 editing all work as in any page), and gpui draws the paper. Differences on the web:
 - Some browsers keep ⌘N for a new window. There's no "Show in Finder", and "Move to Trash" uses a

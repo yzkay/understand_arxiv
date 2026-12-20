@@ -655,3 +655,15 @@ Each phase updates its rows if the build shows something different.
   `CLAUDE.md`, `notes.md` and `qa-history.md` appear after its first save or terminal on the Mac.
 - **Undo:** remove `library.rs`, `Command::Library` and the two buttons.
 
+## 2026-12-20: a Mac app with the logo (`try/app`)
+
+The user asked for the app as a Mac shortcut with their logo (`assets/logo.webp`), on a white
+background, in Applications.
+
+| # | Choice | Alternatives | Why / undo |
+|---|---|---|---|
+| P1 | `arxiv --app` builds `/Applications/aRxiv.app`: the release binary, an Info.plist and an icon. The icon is drawn by `scripts/icon.swift` (AppKit) and made with `sips` and `iconutil` | cargo-bundle, or a committed `.icns` | No new dependency; the logo can be swapped. Undo: delete the `--app` case, `scripts/icon.swift` and the app |
+| P2 | The app starts in this repo: Info.plist's `LSEnvironment` sets `ARXIV_DIR`, and `main` goes there | A shell launcher that `cd`s (macOS denied it the Desktop, with no prompt); moving `cache/` to Application Support (undoes the storage decision) | Same papers as `arxiv -o -d`; macOS asks once for the folder. Undo: drop `ARXIV_DIR` in `main.rs` |
+| P3 | Signed ad hoc (`codesign -s -`) | Unsigned (macOS won't open it); a Developer ID (needs an account) | Local only. A rebuild may make macOS ask for the folder again |
+| P4 | Opened from the Dock, its output goes nowhere (no `desktop.log`) | Redirecting it in a launcher (that was what got denied) | Use `arxiv -o -d` to get a log |
+

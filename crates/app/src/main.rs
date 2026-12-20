@@ -54,6 +54,12 @@ actions!(app, [Quit]);
 
 #[cfg(not(target_family = "wasm"))]
 fn main() {
+    // aRxiv.app starts in `/`; its Info.plist names the folder whose `cache/` it uses.
+    if let Some(dir) = std::env::var_os("ARXIV_DIR")
+        && let Err(err) = std::env::set_current_dir(&dir)
+    {
+        eprintln!("can't open {}: {err}", dir.display());
+    }
     run();
 }
 
