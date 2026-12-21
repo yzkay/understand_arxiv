@@ -73,9 +73,13 @@ fn runs(term: &Term<Replies>, palette: Palette) -> Vec<Run> {
         let hidden = cell.c.is_control() || cell.flags.contains(Flags::HIDDEN);
         let text = [if hidden { ' ' } else { cell.c }];
         let text = text.iter().chain(cell.zerowidth().unwrap_or_default());
+        // Wide and block characters are runs of their own.
+        let alone = cell.flags.contains(Flags::WIDE_CHAR) || block(cell.c).is_some();
         let wide = cell.flags.contains(Flags::WIDE_CHAR);
         match runs.last_mut() {
-            Some(run) if !wide && run.line == line && run.style == style => {
+            Some(run)
+                if !alone && !is_block(&run.text) && run.line == line && run.style == style =>
+            {
                 run.cells += 1;
                 run.text.extend(text);
             }
@@ -89,6 +93,41 @@ fn runs(term: &Term<Replies>, palette: Palette) -> Vec<Run> {
         }
     }
     runs
+}
+
+/// A block character (▀ ▄ █ ▌ ▐ ░ ▛ …) as rectangles in its cell, from 0 to 1 across and down,
+/// and how strong its colour is. They're drawn rather than taken from the font, so they fill the
+/// whole cell and join the cells around them, as in Claude Code's logo.
+fn block(c: char) -> Option<(f32, Vec<[f32; 4]>)> {
+    let eighths = |n: u32| n as f32 / 8.;
+    let quadrants = |bits: u8| {
+        let all = [
+            [0., 0., 0.5, 0.5],
+            [0.5, 0., 1., 0.5],
+            [0., 0.5, 0.5, 1.],
+            [0.5, 0.5, 1., 1.],
+        ];
+        let chosen = (0..4).filter(|i| bits & 1 << i != 0);
+        chosen.map(|i| all[i]).collect()
+    };
+    // Upper left, upper right, lower left and lower right are 1, 2, 4 and 8.
+    const QUADRANTS: [u8; 10] = [4, 8, 1, 13, 9, 7, 11, 2, 6, 14];
+    let rectangles = match u32::from(c) {
+        0x2580 => vec![[0., 0., 1., 0.5]],
+        n @ 0x2581..=0x2588 => vec![[0., 1. - eighths(n - 0x2580), 1., 1.]],
+        n @ 0x2589..=0x258f => vec![[0., 0., eighths(0x2590 - n), 1.]],
+        0x2590 => vec![[0.5, 0., 1., 1.]],
+        n @ 0x2591..=0x2593 => return Some(((n - 0x2590) as f32 / 4., vec![[0., 0., 1., 1.]])),
+        0x2594 => vec![[0., 0., 1., eighths(1)]],
+        0x2595 => vec![[1. - eighths(1), 0., 1., 1.]],
+        n @ 0x2596..=0x259f => quadrants(QUADRANTS[(n - 0x2596) as usize]),
+        _ => return None,
+    };
+    Some((1., rectangles))
+}
+
+fn is_block(text: &str) -> bool {
+    text.chars().next().is_some_and(|c| block(c).is_some())
 }
 
 /// How big one cell is.
@@ -146,6 +185,20 @@ pub fn paint(
         if run.style.selected {
             window.paint_quad(fill(area, theme.accent.opacity(0.25)));
         }
+        if let Some((strength, rectangles)) = run.text.chars().next().and_then(block) {
+            // On whole device pixels, so blocks next to each other leave no seam.
+            let scale = window.scale_factor();
+            let snap = |v: Pixels| px((f32::from(v) * scale).round() / scale);
+            let color = hsla(run.style.color).opacity(strength);
+            for [left, top, right, bottom] in rectangles {
+                let corner = |x: f32, y: f32| {
+                    point(snap(at.x + cell.width * x), snap(at.y + cell.height * y))
+                };
+                let area = Bounds::from_corners(corner(left, top), corner(right, bottom));
+                window.paint_quad(fill(area, color));
+            }
+            continue;
+        }
         let wide = run.style.flags.contains(Flags::WIDE_CHAR);
         let width = (!wide).then_some(cell.width);
         paint_text(run.text, run.style, at, width, window, cx);
@@ -170,7 +223,7 @@ pub fn paint(
         );
     } else if shape != CursorShape::Hidden && bounds.intersects(&cursor_area) {
         window.paint_quad(if focused {
-            fill(cursor_area, theme.text.opacity(0.4))
+            fill(cursor_area, theme.accent.opacity(0.6))
         } else {
             outline(cursor_area, theme.muted, BorderStyle::Solid)
         });
@@ -244,5 +297,22 @@ mod tests {
         assert_eq!(shown(&runs[3]), ("中".into(), 5, 2));
         assert!(runs[4].text.starts_with("b "));
         assert_eq!((runs[4].column, runs[4].cells), (7, 73));
+    }
+
+    #[test]
+    fn block_characters_fill_their_cell_and_stand_alone() {
+        let (term, _) = after("a▛▄b".as_bytes());
+        let runs = runs(&term.lock(), PALETTE);
+        let texts: Vec<&str> = runs.iter().take(4).map(|run| run.text.as_str()).collect();
+        assert_eq!(texts[..3], ["a", "▛", "▄"]);
+        assert!(texts[3].starts_with('b'));
+        let upper_left = [0., 0., 0.5, 0.5];
+        assert_eq!(
+            block('▛'),
+            Some((1., vec![upper_left, [0.5, 0., 1., 0.5], [0., 0.5, 0.5, 1.]]))
+        );
+        assert_eq!(block('▄'), Some((1., vec![[0., 0.5, 1., 1.]])));
+        assert_eq!(block('▒'), Some((0.5, vec![[0., 0., 1., 1.]])));
+        assert_eq!(block('a'), None);
     }
 }

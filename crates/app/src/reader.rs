@@ -133,8 +133,8 @@ pub struct Reader {
     mode: Mode,
     /// The bottom panel's content, for the open project.
     terminal: Option<Entity<Terminal>>,
-    /// The space below the paper, set when the panel opens; `None` while it's closed. Resizing
-    /// the panel doesn't change it, so the paper stays as it is.
+    /// The space below the paper; `None` while the panel is closed. It follows the panel's
+    /// height, except during a drag of its edge, so the paper stays still until the drop.
     reserved: Option<Pixels>,
     /// The height the user chose for the panel.
     panel_height: Option<Pixels>,
@@ -1148,6 +1148,33 @@ impl Reader {
         cx.notify();
     }
 
+    /// What the panel is, and a way to hide it, in the style of the contents panel's button.
+    fn panel_title(theme: Theme) -> impl IntoElement {
+        let hide = div()
+            .id("hide-panel")
+            .debug_selector(|| "hide-panel".into())
+            .role(Role::Button)
+            .px_2()
+            .py(px(2.))
+            .rounded_sm()
+            .text_color(theme.accent)
+            .cursor_pointer()
+            .hover(|style| style.bg(theme.divider))
+            .on_click(|_, window, cx| window.dispatch_action(Box::new(TogglePanel), cx))
+            .child("Hide panel");
+        div()
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_between()
+            .pl_3()
+            .pr_1()
+            .text_xs()
+            .text_color(theme.muted)
+            .child("Claude Code")
+            .child(hide)
+    }
+
     /// Over the paper, not next to it.
     fn bottom_panel(
         &self,
@@ -1200,6 +1227,7 @@ impl Reader {
             .border_color(theme.divider)
             .shadow_lg()
             .child(edge)
+            .child(Self::panel_title(theme))
             .child(div().flex_1().min_h_0().child(terminal))
     }
 }
@@ -1214,6 +1242,9 @@ impl Focusable for Reader {
 impl Render for Reader {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::for_window(window);
+        if self.reserved.is_some() && !cx.has_active_drag() {
+            self.reserved = Some(self.panel_height(window));
+        }
         div()
             .key_context("Reader")
             .track_focus(&self.focus)
@@ -2250,9 +2281,7 @@ mod tests {
         });
         cx.run_until_parked();
         let area = view.read_with(cx, |v, _| v.list.viewport_bounds());
-        let panel = cx.debug_bounds("panel").unwrap();
-        let covered = gpui::point(area.center().x, area.bottom() - px(20.));
-        assert!(panel.contains(&covered));
+        let panel = cx.debug_bounds("panel").unwrap().center();
         let pinch = |position, cx: &mut gpui::VisualTestContext| {
             // A div would ignore a pinch after this.
             cx.simulate_keystrokes("shift");
@@ -2263,11 +2292,8 @@ mod tests {
             });
             view.read_with(cx, |v, _| v.zoom_level())
         };
-        assert_eq!(pinch(covered, cx), 1.);
-        assert_eq!(
-            pinch(area.center() - gpui::point(px(0.), px(150.)), cx),
-            1.5
-        );
+        assert_eq!(pinch(panel, cx), 1.);
+        assert_eq!(pinch(area.center(), cx), 1.5);
 
         let top = |cx: &mut gpui::VisualTestContext| {
             view.read_with(cx, |v, _| v.list.logical_scroll_top())
@@ -2423,7 +2449,28 @@ mod tests {
     }
 
     #[gpui::test]
-    fn resizing_the_panel_leaves_the_paper_as_it_is(cx: &mut TestAppContext) {
+    fn the_panel_s_hide_button_closes_it(cx: &mut TestAppContext) {
+        cx.update(crate::bind_keys);
+        let store = Arc::new(Store::at(std::env::temp_dir().join("arxiv-reader-test")));
+        let (reader, _, cx) = waiting_to_open(cx, store.clone());
+        reader.update(cx, |reader, cx| {
+            let new = |cx: &mut Context<Terminal>| Terminal::new(store, "none".into(), false, cx);
+            reader.terminal = Some(cx.new(new));
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes("ctrl-`");
+        cx.run_until_parked();
+        let hide = cx.debug_bounds("hide-panel").unwrap().center();
+        cx.simulate_click(hide, gpui::Modifiers::none());
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("panel").is_none());
+    }
+
+    #[gpui::test]
+    fn the_paper_stays_still_while_the_panel_is_dragged_and_then_fills_the_space(
+        cx: &mut TestAppContext,
+    ) {
         cx.update(crate::bind_keys);
         let store = Arc::new(Store::at(std::env::temp_dir().join("arxiv-reader-test")));
         let (reader, view, cx) = waiting_to_open(cx, store.clone());
@@ -2436,7 +2483,7 @@ mod tests {
         cx.run_until_parked();
         let paper = |cx: &mut gpui::VisualTestContext| {
             cx.run_until_parked();
-            let text = cx.debug_bounds("text-0-0").unwrap();
+            let text = cx.debug_bounds("text-0-0");
             (text, view.read_with(cx, |v, _| v.list.viewport_bounds()))
         };
         let height = |cx: &mut gpui::VisualTestContext| {
@@ -2455,15 +2502,24 @@ mod tests {
             let edge = cx.debug_bounds("panel-edge").unwrap().center();
             assert_eq!(cx.debug_bounds("panel-edge").unwrap().size.height, px(6.));
             let to = gpui::point(edge.x, px(to));
+            let before = paper(cx);
             cx.simulate_mouse_down(edge, MouseButton::Left, none);
             cx.simulate_mouse_move(to, MouseButton::Left, none);
             cx.simulate_mouse_move(to, MouseButton::Left, none);
-            cx.simulate_mouse_up(to, MouseButton::Left, none);
             assert_eq!(height(cx), px(expected));
-            assert!(paper(cx) == open);
+            assert!(paper(cx) == before);
+            cx.simulate_mouse_up(to, MouseButton::Left, none);
+            // No gap between the paper and a smaller panel, and nothing hidden under a bigger one.
+            let after = paper(cx);
+            assert!(
+                after.0.is_none() || after.0 == open.0,
+                "the text doesn't move"
+            );
+            assert_eq!(after.1.size.height, closed.1.size.height - px(expected));
         }
         cx.simulate_keystrokes("ctrl-up ctrl-up ctrl-down");
         assert_eq!(height(cx), px(160.));
+        assert_eq!(paper(cx).1.size.height, closed.1.size.height - px(160.));
         let position = cx.debug_bounds("panel-edge").unwrap().center();
         let (button, modifiers, click_count) = (MouseButton::Left, none, 2);
         cx.simulate_event(gpui::MouseDownEvent {

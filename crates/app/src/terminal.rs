@@ -385,7 +385,7 @@ impl Terminal {
             .role(Role::Status)
             .aria_label(text.clone())
             .child(text);
-        let row = div().flex_none().px_2().pb_1().flex().items_center();
+        let row = div().flex_none().px_3().py_1().flex().items_center();
         Some(row.gap_3().text_sm().child(status).children(button))
     }
 }
@@ -491,7 +491,9 @@ impl Render for Terminal {
                 div()
                     .flex_1()
                     .min_h_0()
-                    .px_2()
+                    .px_3()
+                    .pt_1()
+                    .pb_2()
                     .overflow_hidden()
                     .cursor_text()
                     .on_mouse_down(MouseButton::Left, cx.listener(Self::press))

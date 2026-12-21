@@ -681,3 +681,16 @@ were spaced out, and formulas looked thin and small.
 | M4 | Formulas are set 0.51 / 0.473 larger than the text, so their small letters are as tall as the text's | Same size (math looked a size smaller); measuring the text font at run time (SF Pro 0.508 and Plex 0.516 are close enough for one constant) | `TEXT_X_HEIGHT`, `MATH_X_HEIGHT` |
 | M5 | Inline fractions keep the inline (text) style | Display style, bigger | With STIX they already look like arXiv's |
 | M6 | Formula letters get an outline in their own colour, 0.045 em wide, so strokes are 1.5× as heavy (user's request, after checking M1–M5 on screen) | STIX Two Math Bold (too heavy, and a second font file); a heavier text font | Measured: an `l` stem goes 19 → 28 px. Fraction bars and root lines keep the font's thickness. Cached formulas are redrawn (`RENDER_VERSION` 5). Undo: `STROKE` in `crates/math` |
+
+## 2026-12-20: the terminal looks like the app (`try/terminal-look`)
+
+The user showed a strip of empty background between the paper and Claude Code's panel after making
+the panel smaller, and asked for a terminal that looks like the rest of the app.
+
+| # | Choice | Alternatives | Why / undo |
+|---|---|---|---|
+| T1 | The space under the paper follows the panel's height, except during a drag of its edge: the paper stays still while dragging (spec 4.4) and fills the space at the drop. Keyboard resizing and window resizing follow at once | Reserving the space once, when the panel opens (spec 4.4, as before): a smaller panel left an empty strip that cut the paper off | Overrides "Opening reserves space once" by the user's report. Undo: the `reserved` update in `Reader::render` |
+| T2 | Block characters (U+2580–259F) are drawn as rectangles that fill their cell, on whole device pixels | Menlo's glyphs (as before): shorter than an 18 px line, so Claude Code's logo came apart | `block` in `terminal_grid.rs` |
+| T3 | The grid has 12 px margins at the sides, 4 above and 8 below, and the cursor is the accent colour | 8 px at the sides only, a grey cursor | `Terminal::render`, `terminal_grid::paint` |
+| T4 | The panel has a title row: "Claude Code" in the muted colour, and a "Hide panel" button styled like "Hide contents" | No title (as before) | `Reader::panel_title` |
+| T5 | Claude Code keeps its own colours | Its ANSI-only theme, so our palette sets every colour: there's no confirmed way to choose it for one session without changing the user's own Claude Code setting | Revisit if `--settings` accepts a theme |
