@@ -1,7 +1,7 @@
 //! Link tests on saved arXiv HTML (no network).
 //!
-//! The counts were checked by hand against each page's anchors (see agents_changes.md): a
-//! footnote mark is a link here but no anchor in the HTML, and a figure the parser drops (an
+//! The counts were checked by hand against each page's anchors: a footnote
+//! mark is a link here but no anchor in the HTML, and a figure the parser drops (an
 //! SVG picture, an algorithm) takes its caption's links with it.
 
 use document::{BlockKind, Document, LinkKind, Span, parse_html, resolve_links, source_url};

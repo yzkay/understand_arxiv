@@ -3,6 +3,13 @@ CLAUDE.md
 .claude/
 graphify-out/
 master_spec.txt
+agents_changes.md
+docs/superpowers/
+
+# Screenshots and pictures dropped in for comparison
+/*.png
+/*.jpg
+/*.webp
 
 # Fetched papers (local cache)
 /cache/

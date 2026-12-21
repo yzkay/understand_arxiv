@@ -29,8 +29,6 @@ cd crates/app && trunk serve --release          # web: http://127.0.0.1:8080
 
 ## 2026-12-20: boxes on the canvas (`try/boxes`)
 
-Design: `docs/superpowers/specs/2026-12-20-canvas-boxes-design.md`.
-
 | | Choice | Alternatives | Undo |
 |---|---|---|---|
 | B1 | Moving a hollow box moves only its outline, not what's inside it | Carrying the items inside along: a grouping feature the user didn't ask for | Move the items inside the box in `set_bounds` |
