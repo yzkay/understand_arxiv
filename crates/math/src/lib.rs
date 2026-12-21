@@ -148,6 +148,11 @@ const MATH_FONT: &[u8] = include_bytes!("../fonts/STIXTwoMath-Regular.otf");
 const MATH_X_HEIGHT: f32 = 0.473;
 const TEXT_X_HEIGHT: f32 = 0.51;
 
+/// STIX's regular strokes look thin beside the text on screen; by request they're drawn 1.5×
+/// as heavy. An outline this wide (half on each side of the edge) adds half of STIX's
+/// ~0.09 em stem (measured: 19 px → 28 px at 215 px).
+const STROKE: f32 = 0.045;
+
 /// Fonts and the standard library are loaded once and shared by every formula.
 static FONTS: LazyLock<Fonts> = LazyLock::new(|| {
     let fonts: Vec<Font> = Font::iter(Bytes::new(MATH_FONT)).collect();
@@ -175,7 +180,7 @@ impl Formula {
         let main = format!(
             "#import \"/mitex/mod.typ\": mitex-scope\n\
              #set page(width: auto, height: auto, margin: 0pt, fill: none)\n\
-             #set text(font: \"STIX Two Math\", size: {size}pt, fill: rgb({r}, {g}, {b}), top-edge: \"bounds\", bottom-edge: \"bounds\")\n\
+             #set text(font: \"STIX Two Math\", size: {size}pt, fill: rgb({r}, {g}, {b}), stroke: {STROKE}em + rgb({r}, {g}, {b}), top-edge: \"bounds\", bottom-edge: \"bounds\")\n\
              #show math.equation: set text(font: \"STIX Two Math\")\n\
              #math.equation(block: {display}, eval(read(\"/formula.txt\"), mode: \"math\", scope: mitex-scope))\n",
             size = style.size * TEXT_X_HEIGHT / MATH_X_HEIGHT,
@@ -323,6 +328,8 @@ mod tests {
         // An `x` at 15 is as tall as the text's.
         let x = render("x", &INLINE).unwrap();
         assert!((x.baseline - 15. * TEXT_X_HEIGHT).abs() < 0.8, "{x:?}");
+        // Letters get an outline in their own colour, so strokes are as heavy as the text's.
+        assert!(x.svg.contains("stroke-width"), "{}", x.svg);
     }
 
     #[test]
