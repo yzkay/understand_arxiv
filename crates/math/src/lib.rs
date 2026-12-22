@@ -66,7 +66,7 @@ pub fn render(latex: &str, style: &Style) -> Result<Rendered, MathError> {
 
 fn render_unguarded(latex: &str, style: &Style) -> Result<Rendered, MathError> {
     let typst_math = mitex::convert_math(latex, None).map_err(MathError::Convert)?;
-    let world = Formula::new(typst_math, style);
+    let world = Formula::new(modernize(&typst_math), style);
     let document: PagedDocument = typst::compile(&world).output.map_err(|errors| {
         let message = errors
             .iter()
@@ -92,6 +92,61 @@ fn render_unguarded(latex: &str, style: &Style) -> Result<Rendered, MathError> {
         .unwrap_or(frame.height())
         .to_pt() as f32,
     })
+}
+
+/// Typst 0.13 symbol names that mitex 0.2 emits but Typst 0.14 renamed or never had, and what
+/// to write instead. A name matches whole, or as the start of a longer one (`sect` → `sect.big`).
+const RENAMED: &[(&str, &str)] = &[
+    ("diff", "partial"),
+    ("sect", "inter"),
+    ("plus.circle", "plus.o"),
+    ("minus.circle", "minus.o"),
+    ("times.circle", "times.o"),
+    ("dot.circle", "dot.o"),
+    ("ast.circle", "ast.op.o"),
+    ("dash.circle", "dash.o"),
+    ("circle.nested", "compose.o"),
+    ("angle.l", "chevron.l"),
+    ("angle.r", "chevron.r"),
+    ("bracket.l.double", "bracket.l.stroked"),
+    ("bracket.r.double", "bracket.r.stroked"),
+    ("arrow.l.dash", "arrow.l.dashed"),
+    ("arrow.r.dash", "arrow.r.dashed"),
+    ("planck.reduce", "planck"),
+    ("ohm.inv", "Omega.inv"),
+    ("argmax", "op(\"arg max\", limits: #true)"),
+    ("argmin", "op(\"arg min\", limits: #true)"),
+];
+
+/// Rewrites the old symbol names in mitex's Typst math. Text in `[…]` (from `\text{…}`) is left
+/// alone; elsewhere mitex spaces out letters, so a whole name is always a symbol.
+fn modernize(typst_math: &str) -> String {
+    let mut out = String::with_capacity(typst_math.len());
+    let mut depth = 0usize;
+    let mut rest = typst_math;
+    while let Some(c) = rest.chars().next() {
+        let name_len = rest
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '.'))
+            .unwrap_or(rest.len());
+        if depth == 0 && c.is_ascii_alphabetic() {
+            let name = &rest[..name_len];
+            let renamed = RENAMED.iter().find_map(|(old, new)| {
+                let tail = name.strip_prefix(old)?;
+                (tail.is_empty() || tail.starts_with('.')).then(|| format!("{new}{tail}"))
+            });
+            out.push_str(renamed.as_deref().unwrap_or(name));
+            rest = &rest[name_len..];
+            continue;
+        }
+        match c {
+            '[' => depth += 1,
+            ']' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        out.push(c);
+        rest = &rest[c.len_utf8()..];
+    }
+    out
 }
 
 /// A display equation's baseline: the first frame that declares one. (Block equations start at
@@ -330,6 +385,24 @@ mod tests {
         assert!((x.baseline - 15. * TEXT_X_HEIGHT).abs() < 0.8, "{x:?}");
         // Letters get an outline in their own colour, so strokes are as heavy as the text's.
         assert!(x.svg.contains("stroke-width"), "{}", x.svg);
+    }
+
+    #[test]
+    fn symbols_renamed_in_typst_0_14_render() {
+        // mitex emits Typst 0.13 names (`diff`, `times.circle`, `angle.l`, …).
+        for latex in [
+            r"\frac{\partial}{\partial x}3x^{2}y",
+            r"a \otimes b \oplus c \odot d \cap e",
+            r"\langle x \rangle \llbracket y \rrbracket \hbar \mho",
+            r"\argmax_{x} f(x) + \argmin_y g",
+            r"\text{the diff}",
+        ] {
+            render(latex, &INLINE).unwrap_or_else(|e| panic!("{latex}: {e}"));
+        }
+        assert_eq!(
+            modernize("diff  times.circle.big  #textmath[diff];"),
+            "partial  times.o.big  #textmath[diff];"
+        );
     }
 
     #[test]
