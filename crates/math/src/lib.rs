@@ -65,7 +65,8 @@ pub fn render(latex: &str, style: &Style) -> Result<Rendered, MathError> {
 }
 
 fn render_unguarded(latex: &str, style: &Style) -> Result<Rendered, MathError> {
-    let typst_math = mitex::convert_math(latex, None).map_err(MathError::Convert)?;
+    let typst_math =
+        mitex::convert_math(&drop_array_position(latex), None).map_err(MathError::Convert)?;
     let world = Formula::new(modernize(&typst_math), style);
     let document: PagedDocument = typst::compile(&world).output.map_err(|errors| {
         let message = errors
@@ -92,6 +93,22 @@ fn render_unguarded(latex: &str, style: &Style) -> Result<Rendered, MathError> {
         .unwrap_or(frame.height())
         .to_pt() as f32,
     })
+}
+
+/// LaTeXML writes every array as `\begin{array}[]{lcl}`; mitex reads the optional position `[…]`
+/// as the column spec and the layout fails. It means nothing in a lone formula, so it's dropped.
+fn drop_array_position(latex: &str) -> String {
+    const BEGIN: &str = r"\begin{array}[";
+    let mut out = String::with_capacity(latex.len());
+    let mut rest = latex;
+    while let Some(at) = rest.find(BEGIN) {
+        let after = &rest[at + BEGIN.len()..];
+        let Some(close) = after.find(']') else { break };
+        out.push_str(&rest[..at + BEGIN.len() - 1]);
+        rest = &after[close + 1..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// Typst 0.13 symbol names that mitex 0.2 emits but Typst 0.14 renamed or never had, and what
@@ -139,6 +156,13 @@ fn modernize(typst_math: &str) -> String {
             continue;
         }
         match c {
+            // An escaped character (`\[` is a literal bracket in the formula) is copied as is.
+            '\\' => {
+                let len = rest[1..].chars().next().map_or(0, char::len_utf8);
+                out.push_str(&rest[..1 + len]);
+                rest = &rest[1 + len..];
+                continue;
+            }
             '[' => depth += 1,
             ']' => depth = depth.saturating_sub(1),
             _ => {}
@@ -402,6 +426,12 @@ mod tests {
         assert_eq!(
             modernize("diff  times.circle.big  #textmath[diff];"),
             "partial  times.o.big  #textmath[diff];"
+        );
+        // Literal brackets are escaped, not text: what's between them is still renamed.
+        assert_eq!(modernize(r"\[diff  x \]"), r"\[partial  x \]");
+        assert_eq!(
+            drop_array_position(r"\begin{array}[]{lcl}a\end{array}"),
+            r"\begin{array}{lcl}a\end{array}"
         );
     }
 

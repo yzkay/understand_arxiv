@@ -1,4 +1,4 @@
-//! Every formula in the parser fixtures, rendered: how many render, and how long it takes.
+//! Every formula in the parser fixtures, rendered: all must render, and how long it takes.
 
 use std::time::Instant;
 
@@ -7,6 +7,7 @@ use math::{Style, render};
 
 const FIXTURES: &[&str] = &[
     "1706.03762v7",
+    "1802.01528v3",
     "2006.11239v2",
     "2307.09288v2",
     "2402.08954v1",
@@ -23,7 +24,7 @@ fn inline_math(spans: &[Span], out: &mut Vec<String>) {
 }
 
 #[test]
-fn at_least_95_percent_of_fixture_formulas_render() {
+fn every_fixture_formula_renders() {
     let (mut total, mut failed) = (0, Vec::new());
     let started = Instant::now();
     for name in FIXTURES {
@@ -74,8 +75,11 @@ fn at_least_95_percent_of_fixture_formulas_render() {
         "{total} formulas, {} fell back ({rate:.1}% rendered) in {elapsed:?}",
         failed.len()
     );
-    for f in failed.iter().take(40) {
-        println!("  {f}");
-    }
-    assert!(rate >= 95., "only {rate:.1}% rendered");
+    // mitex has no `\textsc`, and a picture inside a formula can't be drawn; those formulas are
+    // shown as LaTeX. Anything else is a bug.
+    let unexpected: Vec<_> = failed
+        .iter()
+        .filter(|f| !f.contains(r"\textsc") && !f.contains(r"\includegraphics"))
+        .collect();
+    assert!(unexpected.is_empty(), "{unexpected:#?}");
 }
